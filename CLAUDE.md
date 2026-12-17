@@ -126,3 +126,7 @@ Context and decisions for anyone (human or AI) working in this repo.
   - `alternating_pulse_train(f0, alpha, fs, dur)`.
   - Lattice synthesis filter.
   - The browser viewer.
+
+## Session log
+- `SESSION_LOG.md` tracks progress per session. Read the latest entry at the start of a session.
+- Before ending a session, add an entry at the top: date, what was done, decisions, next steps.
