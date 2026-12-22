@@ -46,13 +46,14 @@ def lpc(frame, order):
 def reflection_to_area(k, a_lips=1.0):
     """Lossless-tube area function from reflection coefficients.
 
-    Uses A[i] / A[i+1] = (1 - k[i]) / (1 + k[i]), going from the lips (index 0)
-    towards the glottis. Sign conventions vary between textbooks; flip the sign
-    of k if your areas look inverted.
+    Uses A[i+1] / A[i] = (1 - k[i]) / (1 + k[i]), going from the lips (index 0)
+    towards the glottis, with k as returned by `levinson_durbin` (k_i = -acc/err).
+    Checked against a known /a/-like tube (tests/test_tube.py): this sign gives a
+    wide mouth and a narrow pharynx; the opposite sign inverts the tube.
     """
     k = np.asarray(k, dtype=float)
     areas = np.empty(len(k) + 1)
     areas[0] = a_lips
     for i, ki in enumerate(k):
-        areas[i + 1] = areas[i] * (1 + ki) / (1 - ki)
+        areas[i + 1] = areas[i] * (1 - ki) / (1 + ki)
     return areas

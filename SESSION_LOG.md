@@ -2,6 +2,27 @@
 
 Progress per working session, newest first. Design details live in [CLAUDE.md](CLAUDE.md); this file records what happened and what comes next.
 
+## Session 3: Wed Dec 23, 2026 (presentation day)
+
+**Done**
+- Plan: 7 min talk = 30 s intro, 2 min each for overtone (teammate), opera (this part) and yodeling (teammate), 30 s outro; maybe one slide on false-fold scream.
+- Opera / singer's-formant analysis, mirroring the teammate's 4 overtone slides: `scripts/opera_analysis.py` → `results/figures/opera_*.png`, `results/audio/*.mp3`, numbers in `results/opera_numbers.txt`.
+- Data: VocalSet male2 (CC BY 4.0) and the Jingju a cappella dataset part 3 (CC BY-NC 4.0), fetched file-by-file from Zenodo; see `data/raw/SOURCES.md`.
+- New code: `asas/tube.py` (chain-matrix tube model + synthesis), `asas/preprocess.py` (pre-emphasis, resample). Tests: 5 pass.
+- **Fixed the sign in `reflection_to_area`**: checked against a known /a/ tube; the old sign inverted the tube.
+
+**Decisions**
+- Jingju (laosheng) is the contrast case: a weaker 2-4 kHz band and no epilarynx cluster.
+- The operatic tube is schematic (Sundberg-style epilarynx ≤ 1/6 of the pharynx, larynx 2 cm lower), not measured.
+
+- Later fixes: arrows now point at the measured peak (real 2.55 kHz, model 2.8 kHz); the slide-2 spectrogram follows the A/B demo order; added `opera_3b_control.png`.
+- **Slide numbers use one common reference for all tubes: +11 dB (operatic vs normal), −12 dB (widening only the epilarynx removes the whole boost).** The earlier +13/−6 measured each tube against its own loudest harmonic.
+- The multi-tube model and Levinson-Durbin are in Lecture 5 (audio-dsp repo, hw5/materials). Lecture 5 also cites Peng, Li & Liu 2015 (ARMA, nasal tract), now used for the Jingju limitation.
+- Presentation audio: `docs/presentation/opera_audio/` (with CREDITS.md).
+
+**Next steps**
+- Verify Sundberg 1974 and Wakita 1973 (from memory). The dataset citations, Kelly & Lochbaum 1962 and Peng et al. 2015 are confirmed.
+
 ## Session 2: Fri Dec 18, 2026
 
 **Done**

@@ -1,0 +1,18 @@
+f0 (median): opera /a/ 255 Hz, same singer speaking 132 Hz, Jingju laosheng 347 Hz, Jingju dan 356 Hz
+2-4 kHz band re 0-2 kHz band, opera /a/: -5.1 dB
+2-4 kHz band re 0-2 kHz band, speaking: -10.7 dB
+2-4 kHz band re 0-2 kHz band, Jingju laosheng: -16.1 dB
+2-4 kHz band re 0-2 kHz band, Jingju dan: -10.5 dB
+Tubes: normal /a/ 17.5 cm; operatic 19.5 cm (larynx 2 cm lower), epilarynx 3.0 cm at 0.3 cm^2 vs lower pharynx 4.5 cm^2 (ratio 1/15; Sundberg: < 1/6)
+Formants normal: 574, 1146, 2698, 3308, 4358 Hz
+Formants operatic: 454, 1152, 2766, 3054, 3634 Hz
+Formants control (epilarynx opened): 408, 1144, 2466, 3106, 3824 Hz
+Model, f0=255 Hz, normal: singer's formant (2.3-3.7 kHz) at -19.0 dB re strongest harmonic
+Model, f0=255 Hz, operatic: singer's formant (2.3-3.7 kHz) at -5.7 dB re strongest harmonic
+Model, f0=255 Hz, control: singer's formant (2.3-3.7 kHz) at -11.9 dB re strongest harmonic
+[each tube re its OWN strongest harmonic] Operatic tube raises the 3 kHz region by 13.2 dB vs normal /a/; opening only the epilarynx (control) drops it by 6.2 dB
+Real singer (m2 forte /a/): strongest harmonic in 2.3-3.7 kHz at -8.6 dB re strongest
+Singer's formant peak: real 2549 Hz, model 2804 Hz (harmonic nearest the peak)
+LPC relative areas, opera /a/ (lips -> glottis): 0.51, 0.71, 0.17, 1.00, 0.15, 0.13, 0.02, 0.05, 0.03, 0.04, 0.02
+[USE ON SLIDES; same reference for all tubes, Fig 3b] 0 dB = strongest normal-tube harmonic: singer's formant normal -19.0, operatic -7.6, control -19.8 dB -> +11.3 / -12.1 dB
+Real vs model harmonic levels (0-4 kHz): RMS difference 13.1 dB; model F1 region +0.0, real +0.0; model 2.3-3.7 kHz -5.7 dB, real -8.6 dB
