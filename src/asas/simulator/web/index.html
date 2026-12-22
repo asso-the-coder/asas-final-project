@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vocal Tract Simulator</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f3f4f6; --surface: #ffffff; --ink: #191919; --ink2: #5c5f66; --line: #d9dce1; --grid: #e9ebee;
+  --blue: #257de0; --orange: #f47230; --aqua: #00b894;
+  --flesh: #e9d3c6; --flesh-edge: #b99785; --tongue: #d98d86; --tongue-edge: #a4524c; --bone: #f7f1e3; --tooth: #ffffff;
+  --air0: #edf4fd; --air1: #0f4fa8; --focus: #257de0;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #111214; --surface: #191919; --ink: #efefef; --ink2: #a3a6ad; --line: #36383d; --grid: #2a2c30;
+  --blue: #338ced; --orange: #e76624; --aqua: #00a888;
+  --flesh: #5b463d; --flesh-edge: #8f7366; --tongue: #a85c57; --tongue-edge: #e09a94; --bone: #8d8676; --tooth: #e8e6df;
+  --air0: #17283d; --air1: #8cc0ff;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.4 system-ui, "Segoe UI", Arial, sans-serif; }
+button, select, input { font: inherit; color: inherit; }
+button, select, .file { background: var(--surface); border: 1px solid var(--line); border-radius: 7px; padding: 6px 12px; cursor: pointer; }
+button:hover, .file:hover { border-color: var(--ink2); }
+button:focus-visible, select:focus-visible, input:focus-visible, .file:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+button[aria-pressed="true"], button[aria-selected="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+button.main { background: var(--blue); border-color: var(--blue); color: #fff; min-width: 84px; }
+header { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 10px 16px; }
+h1 { font-size: 18px; margin: 0 6px 0 0; }
+h2 { font-size: 14px; margin: 0 0 4px; font-weight: 600; }
+.sp { flex: 1; }
+.muted { color: var(--ink2); }
+main { padding: 0 16px 16px; display: grid; gap: 12px; }
+.row { display: grid; gap: 12px; grid-template-columns: minmax(320px, 1.15fr) minmax(300px, 1fr); }
+.row.mri { grid-template-columns: minmax(300px, 1.05fr) minmax(260px, .85fr) minmax(280px, 1fr); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; position: relative; }
+canvas { display: block; width: 100%; touch-action: manipulation; }
+.stats { display: flex; flex-wrap: wrap; gap: 6px 26px; margin: 2px 0 8px; }
+.stat b { display: block; font-size: 21px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.stat span { font-size: 13px; color: var(--ink2); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--ink2); margin-top: 4px; }
+.legend i { display: inline-block; width: 16px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+.legend i.box { height: 11px; width: 26px; }
+.transport { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 8px; }
+.tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--surface); padding: 4px 8px; border-radius: 6px; font-size: 13px; display: none; z-index: 9; white-space: pre; }
+.sliders { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px 20px; }
+.sliders label { display: block; font-size: 13px; }
+.sliders output { float: right; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.sliders input { width: 100%; margin: 2px 0 0; accent-color: var(--blue); }
+.sliders small { color: var(--ink2); }
+#start { max-width: 760px; margin: 8vh auto 0; padding: 26px 30px; }
+#start p { margin: 8px 0 16px; }
+#start .opts { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: end; margin: 14px 0; }
+#start .opts label { font-size: 13px; color: var(--ink2); display: grid; gap: 3px; }
+#start input[type=number] { width: 90px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); }
+progress { width: 100%; height: 10px; accent-color: var(--blue); }
+.err { border-left: 4px solid #ec4647; padding: 6px 12px; margin: 10px 0; }
+.file input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+[hidden] { display: none !important; }
+@media (max-width: 1050px) { .row.mri { grid-template-columns: 1fr 1fr; } .row.mri > :last-child { grid-column: 1 / -1; } }
+@media (max-width: 720px) { .row, .row.mri { grid-template-columns: minmax(0, 1fr); } .row.mri > :last-child { grid-column: auto; } main { padding: 0 8px 12px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Vocal Tract Simulator</h1>
+  <span id="title" class="muted"></span>
+  <span class="sp"></span>
+  <span role="tablist" id="tabs">
+    <button role="tab" id="tabRec" aria-selected="true">Recording</button>
+    <button role="tab" id="tabExp" aria-selected="false">Explore</button>
+  </span>
+  <button id="btnLabels" aria-pressed="true">Labels</button>
+  <button id="btnTheme">Dark</button>
+  <button id="btnNew" hidden>New recording</button>
+  <button id="btnCsv" hidden>Data (CSV)</button>
+  <button id="btnSave" hidden>Save as one file</button>
+</header>
+
+<section id="start" class="card" hidden>
+  <h2 style="font-size:20px">From a recording to a vocal tract</h2>
+  <p class="muted">Choose a recording of one voice, without instruments. The simulator tracks the pitch, then searches for tongue, jaw, lip, larynx and nose settings that would make the same sound.</p>
+  <div class="opts">
+    <label>Head model<select id="optSpeaker"></select></label>
+    <label>From (s)<input id="optFrom" type="number" min="0" step="0.5" placeholder="start"></label>
+    <label>To (s)<input id="optTo" type="number" min="0" step="0.5" placeholder="end"></label>
+    <span class="file main"><label style="color:inherit;font-size:15px;cursor:pointer">Choose recording<input id="file" type="file" accept="audio/*,video/*,.wav,.mp3,.flac,.ogg,.m4a,.mov,.mp4"></label></span>
+  </div>
+  <div id="busy" hidden><p id="busyText"></p><progress id="bar" max="1" value="0"></progress></div>
+  <div id="error" class="err" role="alert" hidden></div>
+  <div id="demos"></div>
+</section>
+
+<main id="view" hidden>
+  <div class="row" id="row">
+    <div class="card">
+      <h2 id="headTitle">Estimated from the sound</h2>
+      <p id="care" class="muted" style="margin:0 0 4px;font-size:13px"></p>
+      <canvas id="head" aria-label="Side view of the head with the estimated vocal tract"></canvas>
+      <div class="legend"><span><i class="box" style="background:linear-gradient(90deg,var(--air0),var(--air1))"></i>sound pressure in the air at <span id="lgFocus">the whistle</span></span>
+        <span id="lgBand"><i class="box" style="background:var(--orange);opacity:.35"></i>uncertainty of the tongue (1 SD)</span></div>
+    </div>
+    <div class="card" id="mriCard" hidden>
+      <h2>MRI at the same moment</h2>
+      <canvas id="mri" aria-label="MRI image with estimated and measured tongue outlines"></canvas>
+      <div class="legend">
+        <label><input type="checkbox" id="ckEst" checked> <i style="background:var(--orange)"></i>tongue from sound</label>
+        <label><input type="checkbox" id="ckMri" checked> <i style="background:var(--blue)"></i>tongue in MRI</label>
+      </div>
+    </div>
+    <div class="card">
+      <div class="stats" id="stats"></div>
+      <h2>Tube from vocal folds to lips</h2>
+      <canvas id="tube" aria-label="Width of the airway from the vocal folds to the lips"></canvas>
+      <h2 style="margin-top:10px">Sound spectrum</h2>
+      <canvas id="spec" aria-label="Measured harmonics and model response"></canvas>
+      <div class="legend"><span id="lgMeas"><i style="background:var(--blue)"></i>harmonics in the recording</span><span><i style="background:var(--orange)"></i>simulated tract and voice</span></div>
+    </div>
+  </div>
+
+  <div class="card" id="timeCard">
+    <div class="transport">
+      <button class="main" id="play">Play</button>
+      <span id="clock" class="muted" style="font-variant-numeric:tabular-nums"></span>
+      <label>Speed <select id="speed"><option value="1">1x</option><option value="0.5">0.5x</option><option value="0.25">0.25x</option></select></label>
+      <label id="srcWrap" hidden>Listen to <select id="src"><option value="audio">the recording</option><option value="resynth">the simulation</option></select></label>
+      <span class="muted">Space: play or pause. Arrow keys: one step.</span>
+    </div>
+    <canvas id="gram" aria-label="Spectrogram; click to jump"></canvas>
+    <div class="legend"><span><i style="background:var(--orange)"></i>resonances of the simulated tract</span></div>
+  </div>
+
+  <div class="card" id="expCard" hidden>
+    <div class="transport">
+      <button class="main" id="expPlay">Play</button>
+      <label>Head model <select id="expSpeaker"></select></label>
+      <label>Start from <select id="preset"></select></label>
+      <button id="fromRec" hidden>Copy from recording</button>
+      <span id="expErr" class="muted" role="status"></span>
+    </div>
+    <div class="sliders" id="sliders"></div>
+  </div>
+</main>
+<div class="tip" id="tip"></div>
+<audio id="player" preload="auto"></audio>
+
+<script id="boot" type="application/json">/*BOOT*/null/*END*/</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const boot = JSON.parse($("boot").textContent.replace("/*BOOT*/", "").replace("/*END*/", "")) || {};
+let D = boot.data || null, mode = "rec", cur = -1, labels = true, live = null, liveStatic = null, images = [];
+const player = $("player");
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const lerp = (a, b, t) => a + (b - a) * t;
+const NOTE = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+function note(f) { const m = Math.round(69 + 12 * Math.log2(f / 440)); return NOTE[(m % 12 + 12) % 12] + (Math.floor(m / 12) - 1); }
+function hex(c) { c = c.replace("#", ""); return [0, 2, 4].map(i => parseInt(c.slice(i, i + 2), 16)); }
+function mix(a, b, t) { a = hex(a); b = hex(b); return `rgb(${a.map((v, i) => Math.round(lerp(v, b[i], t))).join(",")})`; }
+
+function fit(c, ratio, most = 1e9) {
+  const w = c.clientWidth, h = Math.round(Math.min(w * ratio, most)), d = window.devicePixelRatio || 1;
+  if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); c.style.height = h + "px"; }
+  const g = c.getContext("2d"); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h);
+  g.font = "12px system-ui, 'Segoe UI', Arial"; g.lineJoin = g.lineCap = "round";
+  return [g, w, h];
+}
+function trace(g, pts, close) { g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); if (close) g.closePath(); }
+function curve(g, pts, move = true) {                       // smooth line through points
+  if (move) g.moveTo(pts[0][0], pts[0][1]); else g.lineTo(pts[0][0], pts[0][1]);
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[Math.max(i - 1, 0)], b = pts[i], c = pts[i + 1], d = pts[Math.min(i + 2, pts.length - 1)];
+    g.bezierCurveTo(b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6, c[0], c[1]);
+  }
+}
+
+/* ---- the head ------------------------------------------------------------ */
+function jawTurn(S, jaw) {
+  const a = jaw * S.scale / S.reach, c = Math.cos(a), s = Math.sin(a), h = S.hinge;
+  return p => [c * (p[0] - h[0]) - s * (p[1] - h[1]) + h[0], s * (p[0] - h[0]) + c * (p[1] - h[1]) + h[1]];
+}
+function headBox(S) {
+  const f = S.profile.face, n = S.profile.neck;
+  const x0 = Math.min(...f.map(p => p[0]), -3.3 * S.scale) - 1.2, x1 = Math.max(...S.wall.map(p => p[0])) + 3.2;
+  return [x0, x1, S.wall[0][1] - 2.4, Math.max(...S.profile.nasal.map(p => p[1])) + 1.0];
+}
+const room = () => innerWidth < 720 ? 1e9 : Math.max(380, innerHeight - (mode === "exp" ? 330 : 395));
+function drawHead(S, fr, dim) {
+  const [g, w, h] = fit($("head"), 0.98, room()), [x0, x1, y0, y1] = headBox(S);
+  const k = Math.min(w / (x1 - x0), h / (y1 - y0)), ox = (w - k * (x1 - x0)) / 2 - x0 * k, oy = y1 * k + (h - k * (y1 - y0)) / 2;
+  const T = p => [ox + p[0] * k, oy - p[1] * k], TT = a => a.map(T);
+  const P = Object.fromEntries(S.params.map((q, i) => [q.name, fr.p[i]]));
+  const turn = jawTurn(S, P.jaw), W = S.wall, tg = fr.tongue, ul = fr.ul, ll = fr.ll, pr = S.profile;
+  const air0 = css("--air0"), air1 = css("--air1"), col = v => mix(air0, air1, Math.min(1, Math.max(0, v)) ** 0.8);
+  g.globalAlpha = dim ? 0.45 : 1;
+
+  // skin and soft tissue
+  const chin = pr.chin.map(turn), dy = ll[2][1] - 0.35 * S.scale - chin[0][1], dx = ll[2][0] - chin[0][0];
+  chin.forEach((p, i) => { const q = Math.max(0, 1 - i / 3); p[0] += dx * q * 0.8; p[1] += dy * q; });
+  const back = x1 + 1, out = [...pr.face.slice(0, -1), ul[2]];
+  g.beginPath(); curve(g, TT(out)); curve(g, TT([ll[2], ...chin, ...pr.neck]), false);
+  g.lineTo(...T([pr.neck.at(-1)[0], y0 - 2])); g.lineTo(...T([back, y0 - 2])); g.lineTo(...T([back, y1 + 3])); g.lineTo(...T([pr.face[0][0], y1 + 3])); g.closePath();
+  g.fillStyle = css("--flesh"); g.fill(); g.lineWidth = 1.5; g.strokeStyle = css("--flesh-edge"); g.stroke();
+
+  // nose
+  g.beginPath(); curve(g, TT(pr.nasal)); g.closePath();
+  g.fillStyle = P.velum > 0.05 ? col(0.35) : air0; g.fill(); g.lineWidth = 1; g.stroke();
+  if (pr.trachea) { g.beginPath(); curve(g, TT(pr.trachea)); g.closePath(); g.fillStyle = air0; g.fill(); g.stroke(); }
+
+  // airway, colored by sound pressure
+  const n0 = fr.front, floorEnd = tg.length - 1;
+  g.beginPath(); trace2(TT([...W, ul[0], ul[1], ul[2], ll[2], ll[1], ll[0], ...tg.slice().reverse()]));
+  function trace2(a) { a.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); }
+  g.save(); g.fillStyle = col(fr.press.at(-1)); g.fill(); g.clip();
+  const O = S.rays_o, N = S.rays_n, E = O.map((o, i) => [o[0] + N[i][0] * Math.max(fr.gap[i], 0) * 1.03, o[1] + N[i][1] * Math.max(fr.gap[i], 0) * 1.03]);
+  const quad = (a, b, c, d, v) => { trace(g, TT([a, b, c, d]), true); g.fillStyle = g.strokeStyle = col(v); g.lineWidth = 1.2; g.fill(); g.stroke(); };
+  const fw = tg.slice(0, n0), at = (a, t) => { const x = t * (a.length - 1), i = Math.min(Math.floor(x), a.length - 2); return [lerp(a[i][0], a[i + 1][0], x - i), lerp(a[i][1], a[i + 1][1], x - i)]; };
+  const low = W.filter(p => p[1] <= O[0][1] + 0.01); low.push(O[0]);
+  for (let i = 0; i < 12; i++) quad(at(low, i / 12), at(low, (i + 1) / 12), at([...fw, E[0]], (i + 1) / 12), at([...fw, E[0]], i / 12), fr.press[Math.round(i / 12 * 5)]);
+  for (let i = 0; i < O.length - 1; i++) quad(O[i], O[i + 1], E[i + 1], E[i], fr.press[5 + i]);
+  g.restore();
+
+  // tongue
+  const root = tg.slice(n0 - 1, floorEnd + 1), fl = tg.at(-4);
+  g.beginPath(); curve(g, TT(root.slice(0, -3)));
+  g.bezierCurveTo(...T([fl[0] + 0.6 * S.scale, fl[1] - 1.6 * S.scale]), ...T([root[0][0] - 3.2 * S.scale, root[0][1] - 1.3 * S.scale]), ...T(root[0]));
+  g.closePath(); g.fillStyle = css("--tongue"); g.fill();
+  g.beginPath(); curve(g, TT(root.slice(0, -3))); g.lineWidth = 2; g.strokeStyle = css("--tongue-edge"); g.stroke();
+
+  // uncertainty band
+  if (fr.sd) {
+    const a = [], b = [];
+    for (let i = 1; i < O.length - 3; i++) { const v = fr.gap[i]; if (v > 4 * S.scale) continue; const s = Math.min(fr.sd[i], 1.2); a.push([O[i][0] + N[i][0] * Math.max(v - s, 0), O[i][1] + N[i][1] * Math.max(v - s, 0)]); b.push([O[i][0] + N[i][0] * (v + s), O[i][1] + N[i][1] * (v + s)]); }
+    g.save(); g.globalAlpha *= 0.32; trace(g, TT([...a, ...b.reverse()]), true); g.fillStyle = css("--orange"); g.fill(); g.restore();
+  }
+
+  // hard palate, soft palate, teeth
+  const cut = W.reduce((m, p, i) => Math.hypot(p[0] - S.velum[0][0], p[1] - S.velum[0][1]) < Math.hypot(W[m][0] - S.velum[0][0], W[m][1] - S.velum[0][1]) ? i : m, 0);
+  const uv = W.reduce((m, p, i) => Math.hypot(p[0] - S.velum[1][0], p[1] - S.velum[1][1]) < Math.hypot(W[m][0] - S.velum[1][0], W[m][1] - S.velum[1][1]) ? i : m, 0);
+  const vt = pr.velum_top, sw = P.velum * 0.32, hg = S.velum[0];
+  const swing = p => { const c = Math.cos(-sw), s = Math.sin(-sw), x = p[0] - hg[0], y = p[1] - hg[1]; return [hg[0] + c * x - s * y, hg[1] + s * x + c * y]; };
+  g.beginPath(); curve(g, TT(W.slice(uv, cut + 1).map(swing).reverse())); curve(g, TT(vt.map(swing).reverse()), false); g.closePath();
+  g.fillStyle = css("--tongue"); g.fill(); g.lineWidth = 1.2; g.strokeStyle = css("--tongue-edge"); g.stroke();
+  const pal = W.slice(cut), top = pr.nasal.slice(2, 6).filter(p => p[0] < hg[0] + 0.3);
+  g.beginPath(); curve(g, TT(pal.slice(0, -2))); curve(g, TT(top), false); g.closePath(); g.fillStyle = css("--bone"); g.fill(); g.strokeStyle = css("--flesh-edge"); g.stroke();
+  const q = S.scale, tip = W.at(-1), low1 = turnIt(tg.at(-1));
+  function turnIt(p) { return p; }
+  const tooth = (p, d) => { trace(g, TT([[p[0] + 0.12 * q, p[1]], [p[0] - 0.12 * q, p[1]], [p[0] - 0.22 * q, p[1] + 0.95 * d * q], [p[0] + 0.32 * q, p[1] + 0.85 * d * q]]), true); g.fillStyle = css("--tooth"); g.fill(); g.strokeStyle = css("--ink2"); g.lineWidth = 1; g.stroke(); };
+  tooth(tip, 1); tooth(low1, -1);
+
+  // epiglottis and vocal folds
+  const ep = S.epiglottis, bs = tg[n0 - 1], ry = P.root * 0.35 * q;
+  g.beginPath(); g.moveTo(...T(bs)); g.quadraticCurveTo(...T([bs[0] - 0.05, (bs[1] + ep[1]) / 2]), ...T([ep[0] + ry, ep[1]]));
+  g.lineWidth = 0.22 * q * k; g.strokeStyle = css("--tongue-edge"); g.stroke(); g.lineWidth = 0.13 * q * k; g.strokeStyle = css("--flesh"); g.stroke();
+  // true folds at the bottom, false folds just above: seen from the side as short ridges
+  const gb = W[0], ridge = (t, len, wd, color) => {
+    const a = at(fw, t), b = at(low, t), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    g.lineWidth = wd * q * k; g.strokeStyle = color;
+    for (const e of [a, b]) { trace(g, TT([e, [lerp(e[0], m[0], len), lerp(e[1], m[1], len)]])); g.stroke(); }
+  };
+  ridge(0.03, 0.92, 0.2, css("--tooth")); ridge(0.24, fr.alt < 0.85 ? 0.85 : 0.45, 0.2, css("--tongue"));
+
+  // tightest place in the mouth or throat
+  g.globalAlpha = 1;
+  if (labels) {
+    g.fillStyle = css("--ink"); g.font = "13px system-ui, 'Segoe UI', Arial";
+    const put = (s, p, al = "left") => { const [x, y] = T(p); g.textAlign = al; g.lineWidth = 3; g.strokeStyle = css("--flesh"); g.strokeText(s, x, y); g.fillText(s, x, y); };
+    const c = tg.slice(n0 + 12, n0 + 40).reduce((m, p) => [m[0] + p[0] / 28, m[1] + p[1] / 28], [0, 0]);
+    put("tongue", [c[0] - 0.4, c[1] - 1.6 * q], "center");
+    const nb = pr.nasal.reduce((m, p) => [m[0] + p[0] / pr.nasal.length, m[1] + p[1] / pr.nasal.length], [0, 0]);
+    put(P.velum > 0.05 ? "nose (open)" : "nose (closed off)", [nb[0], nb[1] + 0.2], "center");
+    put("soft palate", [Math.max(...W.map(p => p[0])) - 0.2, S.velum[0][1] + 0.7 * q]);
+    put("throat", [Math.max(...W.map(p => p[0])) + 0.35, (O[8][1])]);
+    put("vocal folds", [Math.max(...low.map(p => p[0])) + 0.35, gb[1]]);
+    put("epiglottis", [bs[0] - 0.4, bs[1] - 0.5 * q], "right");
+    put("hard palate", [(W.at(-5)[0] + hg[0]) / 2, Math.max(...pal.map(p => p[1])) + 0.12 * q], "center");
+  }
+  g.textAlign = "left";
+}
+
+/* ---- the MRI -------------------------------------------------------------- */
+function drawMri(t, fr) {
+  const m = D.mri; if (!m) return;
+  const [g, w, h] = fit($("mri"), m.h / m.w, room()), z = Math.min(w / m.w, h / m.h);
+  let i = m.span.findIndex(s => t >= s[0] && t < s[1]);
+  if (i < 0) i = t < m.span[0][0] ? 0 : m.span.length - 1;
+  if (images[i] && images[i].complete) g.drawImage(images[i], 0, 0, m.w * z, m.h * z);
+  const c = Math.cos(m.angle), s = Math.sin(m.angle);
+  const T = p => { const x = p[0] * m.k, y = -p[1] * m.k; return [(c * x - s * y + m.ox) * z, (s * x + c * y + m.oy) * z]; };
+  const S = D.speaker, line = (pts, col, wd, dash = []) => { trace(g, pts.map(T)); g.lineWidth = wd; g.strokeStyle = col; g.setLineDash(dash); g.stroke(); g.setLineDash([]); };
+  line(S.wall, "rgba(255,255,255,.75)", 1.5, [4, 4]);
+  if ($("ckMri").checked) { const a = []; m.gap[i].forEach((v, j) => { if (v !== null && j < m.last_ray) a.push([S.rays_o[j][0] + S.rays_n[j][0] * v, S.rays_o[j][1] + S.rays_n[j][1] * v]); }); if (a.length) line(a, "#4aa3ff", 3); }
+  if ($("ckEst").checked && fr) line(fr.tongue.slice(fr.front - 1, fr.tip + 1), "#ff8a4c", 3);
+  g.fillStyle = "#fff"; g.fillText(`image ${i + 1} of ${m.images.length}`, 8, h - 8);
+}
+
+/* ---- charts ---------------------------------------------------------------- */
+function tubeX(fr) { const x = [0]; fr.len.forEach(l => x.push(x.at(-1) + l)); return x; }
+function drawTube(fr) {
+  const [g, w, h] = fit($("tube"), 0.34, room() * 0.3), x = tubeX(fr), L = 30, R = w - 8, Y = h - 20, mid = Y / 2, max = Math.max(1.6, ...fr.area.map(a => Math.sqrt(a / Math.PI)));
+  const X = v => L + (R - L) * v / Math.max(18, x.at(-1)), H = a => Math.sqrt(a / Math.PI) / max * (mid - 6);
+  const a0 = css("--air0"), a1 = css("--air1");
+  g.fillStyle = css("--ink2"); g.strokeStyle = css("--grid"); g.lineWidth = 1;
+  for (let c = 0; c <= x.at(-1); c += 5) { trace(g, [[X(c), 0], [X(c), Y]]); g.stroke(); g.textAlign = "center"; g.fillText(c + (c + 5 > x.at(-1) ? " cm" : ""), X(c), h - 5); }
+  fr.area.forEach((a, i) => { g.fillStyle = mix(a0, a1, fr.press[i + 1] ** 0.8); g.fillRect(X(x[i]), mid - H(a), X(x[i + 1]) - X(x[i]) + 0.6, 2 * H(a)); });
+  g.beginPath(); fr.area.forEach((a, i) => { g.lineTo(X(x[i]), mid - H(a)); g.lineTo(X(x[i + 1]), mid - H(a)); }); for (let i = fr.area.length - 1; i >= 0; i--) { g.lineTo(X(x[i + 1]), mid + H(fr.area[i])); g.lineTo(X(x[i]), mid + H(fr.area[i])); } g.closePath();
+  g.strokeStyle = css("--ink"); g.lineWidth = 1.5; g.stroke(); g.textAlign = "left";
+  $("tube").onhover = (px) => { const c = (px - L) / (R - L) * Math.max(18, x.at(-1)), i = x.findIndex((v, j) => c >= v && c < x[j + 1]); return i < 0 ? null : `${((x[i] + x[i + 1]) / 2).toFixed(1)} cm from the vocal folds\narea ${fr.area[i].toFixed(2)} cm²`; };
+}
+function drawSpec(S, fr) {
+  const [g, w, h] = fit($("spec"), 0.44, room() * 0.42), L = 40, R = w - 8, B = h - 20, F = S.freqs, top = 5000;
+  const o = F.map(f => Math.log2(f / 1000)), c = fr.tone || [0, 0, 0];
+  const m = fr.H.map((v, i) => v + S.source[i] + c[0] + c[1] * o[i] + c[2] * (o[i] ** 2 - 1));
+  const hi = Math.max(...(fr.y || m), ...m.filter((_, i) => F[i] > 150)) + 4, lo = hi - 66;
+  const X = f => L + (R - L) * f / top, Y = v => 6 + (B - 6) * (hi - Math.max(v, lo)) / (hi - lo);
+  g.strokeStyle = css("--grid"); g.fillStyle = css("--ink2"); g.lineWidth = 1;
+  for (let f = 0; f <= 5; f++) { trace(g, [[X(f * 1000), 6], [X(f * 1000), B]]); g.stroke(); g.textAlign = f === 5 ? "right" : "center"; g.fillText(f + (f === 5 ? " kHz" : ""), X(f * 1000), h - 5); }
+  g.textAlign = "right"; for (let v = 0; v >= -60; v -= 20) g.fillText(v + (v ? "" : " dB"), L - 6, Y(hi - 4 + v) + 4);
+  if (fr.y) { g.strokeStyle = css("--blue"); g.lineWidth = 2.5; fr.y.forEach((v, i) => { const x = X((i + 1) * fr.f0); if (x > R) return; trace(g, [[x, B], [x, Y(v)]]); g.stroke(); g.beginPath(); g.arc(x, Y(v), 3.5, 0, 7); g.fillStyle = css("--blue"); g.fill(); }); }
+  g.beginPath(); m.forEach((v, i) => g.lineTo(X(F[i]), Y(v))); g.strokeStyle = css("--orange"); g.lineWidth = 2; g.stroke(); g.textAlign = "left";
+  $("spec").onhover = px => { const f = (px - L) / (R - L) * top; if (f < 60 || f > top) return null; const i = Math.min(F.length - 1, Math.round((f - F[0]) / (F[1] - F[0]))); let s = `${Math.round(f)} Hz: model ${(m[i] - hi + 4).toFixed(0)} dB`; if (fr.y) { const n = Math.max(1, Math.round(f / fr.f0)); if (fr.y[n - 1] !== undefined) s += `\nharmonic ${n} (${Math.round(n * fr.f0)} Hz): ${(fr.y[n - 1] - hi + 4).toFixed(0)} dB`; } return s; };
+}
+const gramImg = new Image();
+function drawGram(t) {
+  const [g, w, h] = fit($("gram"), Math.min(0.2, 190 / Math.max(300, $("gram").clientWidth))), L = 40, B = h - 18, X = s => L + (w - L - 4) * s / D.dur, Y = f => B - B * f / D.top;
+  if (gramImg.complete && gramImg.naturalWidth) { if (document.documentElement.dataset.theme === "dark") g.filter = "invert(1) hue-rotate(180deg)"; g.drawImage(gramImg, L, 0, w - L - 4, B); g.filter = "none"; }
+  g.fillStyle = css("--orange");
+  D.index.forEach((k, i) => { if (k < 0) return; const x = X(D.t0 + i * D.hop); D.frames[k].F.slice(0, 5).forEach(f => g.fillRect(x - 1, Y(f) - 1, 2, 2)); });
+  g.fillStyle = css("--ink2"); g.textAlign = "right"; for (let f = 1; f < 5; f++) g.fillText(f + " kHz", L - 4, Y(f * 1000) + 4);
+  g.textAlign = "center"; const st = D.dur > 20 ? 5 : D.dur > 6 ? 2 : 1; for (let s = 0; s <= D.dur; s += st) g.fillText(s + " s", Math.min(X(s), w - 14), h - 4);
+  g.strokeStyle = css("--ink"); g.lineWidth = 2; trace(g, [[X(t), 0], [X(t), B]]); g.stroke(); g.textAlign = "left";
+  $("gram").onhover = (px, py) => px < L ? null : `${((px - L) / (w - L - 4) * D.dur).toFixed(2)} s, ${Math.round((B - py) / B * D.top)} Hz`;
+  $("gram").onclick = e => { const r = $("gram").getBoundingClientRect(); seek(Math.max(0, (e.clientX - r.left - L) / (w - L - 4) * D.dur)); };
+}
+function stat(v, l) { return `<div class="stat"><b>${v}</b><span>${l}</span></div>`; }
+function narrow(fr) {                                       // tightest place above the larynx
+  const x = tubeX(fr); let m = 7; for (let i = 7; i < fr.area.length - 3; i++) if (fr.area[i] < fr.area[m]) m = i;
+  return [fr.area[m], x.at(-1) - x[m]];
+}
+function drawStats(fr) {
+  const [a, d] = narrow(fr), n = Math.round(fr.focus / fr.f0);
+  let s = stat(`${note(fr.f0)} · ${Math.round(fr.f0)} Hz`, fr.alt < 0.95 && mode === "rec" ? `pitch; every second pulse is weaker (${fr.alt} of full strength), as with false vocal folds` : "pitch");
+  if (mode === "rec") s += stat(`${note(fr.focus)} · ${fr.focus} Hz`, `strongest overtone, 0.9-2.4 kHz (${n} × pitch)`);
+  s += stat(a < 0.05 ? "almost closed" : `${a.toFixed(2)} cm²`, `tightest place, ${d.toFixed(1)} cm behind the lips`);
+  if (mode === "rec") s += stat(`${fr.err.toFixed(1)} dB`, "average mismatch of the harmonics");
+  else s += stat(fr.F.slice(0, 4).join(", ") + " Hz", "resonances");
+  $("stats").innerHTML = s;
+}
+
+/* ---- playback -------------------------------------------------------------- */
+function frameAt(t) {
+  let i = Math.round((t - D.t0) / D.hop); i = Math.max(0, Math.min(D.index.length - 1, i));
+  if (D.index[i] >= 0) return [D.frames[D.index[i]], false];
+  for (let k = i; k >= 0; k--) if (D.index[k] >= 0) return [D.frames[D.index[k]], true];
+  for (let k = i; k < D.index.length; k++) if (D.index[k] >= 0) return [D.frames[D.index[k]], true];
+  return [null, true];
+}
+function redraw() {
+  if ($("view").hidden) return;
+  if (mode === "exp") {
+    if (live) { drawHead(liveStatic, live, false); drawTube(live); drawSpec(liveStatic, live); drawStats(live); }
+    return;
+  }
+  if (!D) return;
+  const t = player.currentTime || 0, [fr, dim] = frameAt(t);
+  $("clock").textContent = `${t.toFixed(2)} / ${D.dur.toFixed(1)} s`;
+  drawGram(t);
+  if (fr) { drawHead(D.speaker, fr, dim); drawTube(fr); drawSpec(D.speaker, fr); drawStats(fr); }
+  $("headTitle").textContent = dim ? "Estimated from the sound (no voice here)" : "Estimated from the sound";
+  $("care").textContent = !fr ? "" : fr.f0 > 330 ? `Rough guess: at this pitch only ${fr.y.length} harmonics below 5 kHz show the shape.` : D.speaker.name === "male" ? "One tract that fits this sound, fitted to a typical head. Others may fit too." : "One tract that fits this sound, in this singer's own head.";
+  if (D.mri) drawMri(t, dim ? null : fr);
+}
+function loop() { if (!player.paused && mode === "rec") { redraw(); requestAnimationFrame(loop); } }
+function seek(t) { player.currentTime = Math.max(0, Math.min(D.dur - 0.01, t)); if (player.readyState < 1) player.addEventListener("loadedmetadata", () => { player.currentTime = t; }, { once: true }); redraw(); }
+player.addEventListener("seeked", redraw);
+player.addEventListener("play", () => { if (mode === "rec") $("play").textContent = "Pause"; requestAnimationFrame(loop); });
+player.addEventListener("pause", () => { $("play").textContent = "Play"; redraw(); });
+function toggle() { player.paused ? player.play().catch(() => {}) : player.pause(); }
+$("play").onclick = toggle;
+$("speed").onchange = e => { player.playbackRate = +e.target.value; };
+$("src").onchange = e => { const t = player.currentTime, go = !player.paused; player.src = D[e.target.value]; player.playbackRate = +$("speed").value; player.addEventListener("loadedmetadata", () => { player.currentTime = t; if (go) player.play(); }, { once: true }); };
+document.addEventListener("keydown", e => {
+  if (/INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target.tagName) || $("view").hidden) return;
+  if (e.code === "Space") { e.preventDefault(); mode === "rec" ? toggle() : $("expPlay").click(); }
+  if (mode === "rec" && e.code === "ArrowRight") { player.pause(); seek(player.currentTime + D.hop); }
+  if (mode === "rec" && e.code === "ArrowLeft") { player.pause(); seek(player.currentTime - D.hop); }
+});
+for (const id of ["tube", "spec", "gram"]) {
+  const c = $(id);
+  c.addEventListener("mousemove", e => { const r = c.getBoundingClientRect(), s = c.onhover && c.onhover(e.clientX - r.left, e.clientY - r.top); const t = $("tip"); t.style.display = s ? "block" : "none"; if (s) { t.textContent = s; t.style.left = Math.min(e.clientX + 14, innerWidth - 220) + "px"; t.style.top = e.clientY + 14 + "px"; } });
+  c.addEventListener("mouseleave", () => { $("tip").style.display = "none"; });
+}
+
+/* ---- showing a result ------------------------------------------------------ */
+function show(data) {
+  D = data; $("start").hidden = true; $("view").hidden = false; $("title").textContent = D.title;
+  $("mriCard").hidden = !D.mri; $("row").classList.toggle("mri", !!D.mri); $("srcWrap").hidden = !D.resynth; $("src").value = "audio";
+  images = (D.mri ? D.mri.images : []).map(u => { const i = new Image(); i.onload = () => player.paused && redraw(); i.src = u; return i; });
+  gramImg.onload = redraw; gramImg.src = D.spec;
+  player.src = D.audio; player.playbackRate = +$("speed").value;
+  $("btnNew").hidden = !boot.server; $("btnSave").hidden = !(boot.server && D.id); $("btnCsv").hidden = false; $("fromRec").hidden = false;
+  setMode("rec");
+  const first = D.index.findIndex(k => k >= 0); if (first > 0) seek(D.t0 + first * D.hop);
+}
+function setMode(m) {
+  mode = m; player.pause();
+  $("tabRec").setAttribute("aria-selected", m === "rec"); $("tabExp").setAttribute("aria-selected", m === "exp");
+  const has = !!D; $("start").hidden = m === "exp" || has; $("view").hidden = m === "rec" && !has;
+  $("timeCard").hidden = $("lgBand").hidden = $("lgMeas").hidden = m === "exp"; $("expCard").hidden = m !== "exp";
+  $("mriCard").hidden = m === "exp" || !(D && D.mri); $("row").classList.toggle("mri", m === "rec" && !!(D && D.mri));
+  $("lgFocus").textContent = m === "exp" ? "the second resonance" : "the strongest overtone";
+  if (m === "exp") { $("headTitle").textContent = "Your settings"; $("care").textContent = ""; if (!live) loadLive(); }
+  redraw();
+}
+$("tabRec").onclick = () => setMode("rec"); $("tabExp").onclick = () => setMode("exp");
+$("btnLabels").onclick = e => { labels = !labels; e.target.setAttribute("aria-pressed", labels); redraw(); };
+$("btnTheme").onclick = e => { const d = document.documentElement.dataset.theme !== "dark"; document.documentElement.dataset.theme = d ? "dark" : "light"; e.target.textContent = d ? "Light" : "Dark"; redraw(); };
+$("ckEst").onchange = $("ckMri").onchange = redraw;
+$("btnCsv").onclick = () => {
+  const S = D.speaker, head = ["time_s", "pitch_Hz", "strongest_overtone_Hz", "mismatch_dB", "F1", "F2", "F3", "F4", ...S.params.map(p => p.name), ...S.rays_o.map((_, i) => "gap_cm_" + i)];
+  const rows = D.index.map((k, i) => { const t = (D.t0 + i * D.hop).toFixed(3); if (k < 0) return t; const f = D.frames[k]; return [t, f.f0, f.focus, f.err, ...[0, 1, 2, 3].map(j => f.F[j] ?? ""), ...f.p, ...f.gap].join(","); });
+  save(new Blob([[head.join(","), ...rows].join("\n")], { type: "text/csv" }), D.title.replace(/\W+/g, "_") + ".csv");
+};
+function save(blob, name) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+
+/* ---- server features ------------------------------------------------------- */
+async function api(path, body, raw) {
+  const r = await fetch(path, body === undefined ? {} : { method: "POST", body: raw ? body : JSON.stringify(body) });
+  if (!r.ok) { let m = r.statusText; try { m = (await r.json()).error || m; } catch {} throw new Error(m); }
+  return r;
+}
+function fail(m) { $("busy").hidden = true; $("error").hidden = false; $("error").textContent = m; $("file").disabled = false; }
+async function follow(id) {
+  for (;;) {
+    const j = await (await api("/api/job?id=" + id)).json();
+    $("bar").value = j.progress; $("busyText").textContent = j.message;
+    if (j.error) return fail(j.error);
+    if (j.done) break;
+    await new Promise(r => setTimeout(r, 400));
+  }
+  const d = await (await api("/api/result?id=" + id)).json(); d.id = id; $("busy").hidden = true; $("file").disabled = false; show(d);
+}
+$("file").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  $("error").hidden = true; $("busy").hidden = false; $("busyText").textContent = "Reading " + f.name; $("bar").value = 0; $("file").disabled = true;
+  const q = new URLSearchParams({ name: f.name, speaker: $("optSpeaker").value, from: $("optFrom").value, to: $("optTo").value });
+  try { await follow((await (await api("/api/analyze?" + q, f, true)).json()).id); } catch (x) { fail(x.message === "Failed to fetch" ? "The simulator is not running any more. Start it again and reload this page." : x.message); }
+  e.target.value = "";
+};
+$("btnNew").onclick = () => { player.pause(); D = null; $("title").textContent = ""; $("btnNew").hidden = $("btnSave").hidden = $("btnCsv").hidden = $("fromRec").hidden = true; setMode("rec"); };
+$("btnSave").onclick = async () => { save(await (await api("/api/export?id=" + D.id)).blob(), D.title.replace(/\.\w+$/, "").replace(/\W+/g, "_") + "_tract.html"); };
+
+let liveSettings = {}, timer = 0, busy = false, again = false;
+async function loadLive(p) {
+  const sp = $("expSpeaker").value;
+  await ask({ speaker: sp, p: p || null, preset: p ? null : $("preset").value });
+  const S = liveStatic; if (!S) return;
+  $("sliders").innerHTML = "";
+  const add = (id, label, min, max, step, val, unit, help) => {
+    const l = document.createElement("label"); l.innerHTML = `${label}<output></output><input type="range" min="${min}" max="${max}" step="${step}" value="${val}"><small>${help}</small>`;
+    const i = l.querySelector("input"), o = l.querySelector("output"), put = () => { o.textContent = (+i.value).toFixed(step < 1 ? 2 : 0) + " " + unit; };
+    i.dataset.k = id; i.oninput = () => { put(); clearTimeout(timer); timer = setTimeout(send, 25); }; put(); $("sliders").append(l);
+  };
+  add("f0", "Pitch", 70, 600, 1, liveSettings.f0 || 150, "Hz", "how fast the vocal folds open and close");
+  add("alternate", "False vocal folds", 0.2, 1, 0.01, liveSettings.alternate || 1, "", "below 1: every second pulse is damped, an octave below appears");
+  S.params.forEach((q, i) => add(i, q.label, q.min, q.max, 0.01, live.p[i], q.unit, q.help));
+}
+function settings() {
+  const p = [], s = { speaker: $("expSpeaker").value, scale: liveSettings.scale };
+  document.querySelectorAll("#sliders input").forEach(i => { isNaN(+i.dataset.k) ? s[i.dataset.k] = +i.value : p[+i.dataset.k] = +i.value; }); s.p = p; liveSettings = s; return s;
+}
+async function ask(s) {
+  if (busy) { again = true; return; } busy = true;
+  try { const r = await (await api("/api/shape", s)).json(); live = r.frame; liveStatic = r.speaker; $("expErr").textContent = ""; redraw(); }
+  catch (x) { $("expErr").textContent = "Could not update: " + x.message; }
+  busy = false; if (again) { again = false; send(); }
+}
+function send() { ask(settings()); }
+$("expSpeaker").onchange = () => { const p = boot.presets.find(q => q.speaker === $("expSpeaker").value); $("preset").value = p.name; liveSettings.scale = undefined; loadLive(); };
+$("preset").onchange = () => { const p = boot.presets.find(q => q.name === $("preset").value); $("expSpeaker").value = p.speaker; liveSettings.scale = undefined; loadLive(); };
+$("fromRec").onclick = () => { const [f] = frameAt(player.currentTime); if (!f) return; $("expSpeaker").value = D.speaker.name; liveSettings = { f0: f.f0, scale: D.speaker.scale }; askFrom(f.p); };
+async function askFrom(p) { const sc = liveSettings.scale; await ask({ speaker: $("expSpeaker").value, p, scale: sc }); await loadLiveKeep(p, sc); }
+async function loadLiveKeep(p, sc) { const keep = liveSettings; const S = live; await loadLive(p); liveSettings.scale = sc; live = S; send(); }
+$("expPlay").onclick = async () => { try { const b = await (await api("/api/sound", settings())).blob(); const a = new Audio(URL.createObjectURL(b)); a.play(); } catch (x) { $("expErr").textContent = "No sound: " + x.message; } };
+
+window.addEventListener("resize", redraw);
+if (boot.server) {
+  for (const s of boot.speakers) for (const id of ["optSpeaker", "expSpeaker"]) $(id).add(new Option(s.label, s.name));
+  for (const p of boot.presets) $("preset").add(new Option(p.label, p.name));
+  if (boot.demos.length) { $("demos").innerHTML = "<h2>Or open a ready result</h2>"; for (const d of boot.demos) { const b = document.createElement("button"); b.textContent = d.label; b.style.margin = "4px 8px 4px 0"; b.onclick = () => { location.href = "/demo/" + d.file; }; $("demos").append(b); } }
+} else $("tabs").hidden = true;
+if (D) show(D); else if (boot.server) { $("start").hidden = false; }
+</script>
+</body>
+</html>
