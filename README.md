@@ -13,11 +13,25 @@ Final project for **Analysis and Synthesis of Audio Signals (ASAS)**, Dept. of E
 
 > **Chosen topic:** _TBD_. Once decided, remove the unused topic folders.
 
+## Vocal Tract Simulator
+
+Turns a recording of singing into a moving side view of the vocal tract, and compares it with real MRI.
+
+![Tongue estimated from sound against MRI](results/figures/simulator_vs_mri.png)
+
+- **Just look:** download a page from [`results/simulator/`](results/simulator) and open it in a browser (no Python needed).
+- **Use your own recording:** `python simulate.py`
+- **How it works, how accurate it is, and its limits:** [`docs/simulator/README.md`](docs/simulator/README.md)
+- **All data, papers and tools used:** [`docs/simulator/RESOURCES.md`](docs/simulator/RESOURCES.md)
+
 ## Repository layout
 
 ```
 .
+├── simulate.py        # Starts the Vocal Tract Simulator
 ├── src/asas/          # Shared DSP code (framing, LPC / Levinson-Durbin, audio I/O)
+│   └── simulator/     # Vocal Tract Simulator
+├── scripts/           # Analysis, calibration and validation scripts
 ├── topics/            # One workspace per candidate topic (code + notebooks)
 ├── notebooks/         # Cross-topic exploration notebooks
 ├── data/
@@ -25,8 +39,10 @@ Final project for **Analysis and Synthesis of Audio Signals (ASAS)**, Dept. of E
 │   └── processed/     # Derived data (git-ignored)
 ├── results/
 │   ├── figures/       # Plots for report / slides
+│   ├── simulator/     # Finished simulator pages (open in a browser)
 │   └── audio/         # Synthesized output (git-ignored)
 ├── docs/
+│   ├── simulator/     # Simulator guide and resource list
 │   ├── proposal/      # Project proposal
 │   ├── report/        # Final report (10%)
 │   ├── presentation/  # Final presentation slides (10%)
