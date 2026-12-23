@@ -2,6 +2,17 @@
 
 Progress per working session, newest first. Design details live in [CLAUDE.md](CLAUDE.md); this file records what happened and what comes next.
 
+## Session 4: Wed Dec 23, 2026 (presentation day, Q&A prep)
+
+**Done**
+- Q&A prep only; no code or figures changed.
+- Why not more LPC sections: section length = c/(2·fs), so 10 kHz gives 1.75 cm and 10 sections make one 17.5 cm tract. Raising only the order models a longer tube; finer sections need a higher fs, where the plane-wave model fails (above roughly 4-5 kHz).
+- `opera_2b` shows 11 areas because 10 reflection coefficients are 10 joints; one end area is the reference/termination.
+- Orchestra vs 3 kHz: its energy falls off naturally with frequency (peak around 500 Hz); the singer's formant uses that gap.
+
+**Next steps**
+- Verify the orchestra spectrum figures (from memory, Sundberg), along with the Sundberg 1974 and Wakita 1973 citations.
+
 ## Session 3: Wed Dec 23, 2026 (presentation day)
 
 **Done**
